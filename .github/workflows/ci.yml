@@ -1,0 +1,28 @@
+name: MMU regression
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: make test
+      - run: pip install -r requirements.txt
+      - run: |
+          python - <<'PY'
+          from streamlit.testing.v1 import AppTest
+          a=AppTest.from_file("dashboard.py").run()
+          a.button[0].click().run()
+          assert not a.exception and len(a.success)==1
+          a.selectbox[0].select("dma2").run()
+          a.selectbox[1].select("write").run()
+          a.button[0].click().run()
+          assert not a.exception and len(a.error)==1
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: functional-coverage
+          path: coverage.json
+          if-no-files-found: error
